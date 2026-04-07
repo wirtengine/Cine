@@ -30,25 +30,37 @@ func main() {
 	}
 	log.Println("Conectado a PostgreSQL")
 
-	// 3. Inicializar capas
+	// 3. Inicializar repositorios
 	movieRepo := repository.NewMovieRepository(db)
-	movieService := service.NewMovieService(movieRepo)
-	movieHandler := handlers.NewMovieHandler(movieService)
+	showtimeRepo := repository.NewShowtimeRepository(db)
+	ticketRepo := repository.NewTicketRepository(db)
 
-	// 4. Router y endpoints
+	// 4. Inicializar servicios
+	movieService := service.NewMovieService(movieRepo)
+	showtimeService := service.NewShowtimeService(showtimeRepo, movieRepo)
+	ticketService := service.NewTicketService(ticketRepo, showtimeRepo, db)
+
+	// 5. Inicializar handlers
+	movieHandler := handlers.NewMovieHandler(movieService)
+	showtimeHandler := handlers.NewShowtimeHandler(showtimeService)
+	ticketHandler := handlers.NewTicketHandler(ticketService)
+
+	// 6. Router y endpoints
 	r := mux.NewRouter()
 	r.HandleFunc("/api/movies", movieHandler.GetMovies).Methods("GET")
-	// Agrega más endpoints: POST /api/tickets, GET /api/showtimes, etc.
+	r.HandleFunc("/api/showtimes", showtimeHandler.GetAllShowtimes).Methods("GET")
+	r.HandleFunc("/api/showtimes", showtimeHandler.CreateShowtime).Methods("POST")
+	r.HandleFunc("/api/tickets", ticketHandler.PurchaseTicket).Methods("POST")
 
-	// 5. Habilitar CORS para el frontend (opcional pero útil)
+	// 7. Middleware CORS
 	r.Use(corsMiddleware)
 
-	// 6. Iniciar servidor
+	// 8. Iniciar servidor
 	log.Printf("Servidor escuchando en :%s", cfg.APIPort)
 	log.Fatal(http.ListenAndServe(":"+cfg.APIPort, r))
 }
 
-// Middleware simple CORS
+// Middleware CORS (igual que antes)
 func corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
